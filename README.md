@@ -42,11 +42,15 @@ Az általános űrlap a kitöltés végén ment, nem küld adatot gépelés köz
 
 ## GA4, Ads és hozzájárulás
 
-A megerősített GA4-azonosító: `G-8ZCCREN6X4`. A Google-kód csak az analitikai hozzájárulás után töltődik be. Alapból minden Consent Mode v2 kategória tiltott; analitika és marketing külön választható, a személyre szabott reklám tiltott marad. A beállítás visszavonható és hat hónap után lejár.
+A megerősített GA4-azonosító: `G-8ZCCREN6X4`. Alapból minden Consent Mode v2 kategória tiltott, és hozzájárulás előtt semmilyen Google-kód nem töltődik be. Az analitikai hozzájárulás a GA4-et, a marketing a Google Ads címkét kapcsolja be; a kettő külön választható, a személyre szabott reklám tiltott marad. A beállítás visszavonható és hat hónap után lejár.
 
-Események: `page_view`, `click_phone`, `click_email`, `generate_lead`. A leadesemény csak sikeres CRM-válasz után keletkezik. A köszönőoldal megnyitása vagy újratöltése nem küld konverziót. Név, e-mail, telefonszám, üzenet és teljes query string nem kerül a mérésekbe. Az oldal címéből csak a kampányjelölők (`utm_source`, `utm_medium`, `utm_campaign`, `utm_id`, `utm_term`, `utm_content`, `gclid`, `gbraid`, `wbraid`) maradnak meg, `@` és más szokatlan karakter nélkül; külső hivatkozóból csak a domain. Enélkül a GA4 minden látogatást közvetlen forgalomnak látna, és nem tudná a Google Ads kattintásokhoz kötni.
+Események: `page_view`, `click_phone`, `click_email`, `generate_lead`. A leadesemény csak sikeres CRM-válasz után keletkezik. A köszönőoldal megnyitása vagy újratöltése nem küld konverziót. Név, e-mail, telefonszám és üzenet egyik Google-címkébe sem kerül.
 
-A Google Ads aktiválásához még a `PUBLIC_ADS_ID` (`AW-…`) és `PUBLIC_ADS_LABEL` szükséges. Ezek együtt kapcsolják be az Ads-kategóriát és a sikeres leadhez tartozó, CRM-azonosítóval deduplikált konverziót. GA4-importot és közvetlen Ads-konverziót ugyanarra a célra ne állítsunk egyszerre elsődlegesre.
+A GA4 az oldal címéből csak a kampányjelölőket (`utm_source`, `utm_medium`, `utm_campaign`, `utm_id`, `utm_term`, `utm_content`, `gclid`, `gbraid`, `wbraid`) kapja meg, `@` és más szokatlan karakter nélkül; külső hivatkozóból csak a domaint. Enélkül a GA4 minden látogatást közvetlen forgalomnak látna, és nem tudná a Google Ads kattintásokhoz kötni.
+
+A Google Ads címke erre a szűrésre nem hagyatkozik: a böngésző címsorát olvassa, így a teljes URL-t minden paraméterével, valamint a böngésző által átadott hivatkozót kapja meg. Ezért a honlap URL-jeibe és a kampánylinkekbe ne kerüljön személyes adat.
+
+A Google Ads a `PUBLIC_ADS_ID` (`AW-…`) és a `PUBLIC_ADS_LABEL` környezeti változóval kapcsol be; az éles Vercel-környezetben mindkettő be van állítva (`AW-18581416666`). Ezek együtt kapcsolják be az Ads-kategóriát és a sikeres leadhez tartozó, CRM-azonosítóval deduplikált konverziót. GA4-importot és közvetlen Ads-konverziót ugyanarra a célra ne állítsunk egyszerre elsődlegesre.
 
 ## Keresőoptimalizálás és saját domain
 
