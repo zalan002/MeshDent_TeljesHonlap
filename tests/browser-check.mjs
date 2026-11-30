@@ -5,7 +5,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const port=8766, debugPort=9227, base='http://127.0.0.1:'+port;
 fs.rmSync('/tmp/meshdent-chromium-final',{recursive:true,force:true});
 const server=spawn(process.execPath,['scripts/serve.mjs'],{stdio:'ignore',env:{...process.env,PORT:String(port)}});
-const chrome=spawn('/usr/bin/chromium',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--remote-debugging-port='+debugPort,'--user-data-dir=/tmp/meshdent-chromium-final','about:blank'],{stdio:'ignore'});
+const chrome=spawn(process.env.CHROMIUM_PATH||'/usr/bin/chromium',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--remote-debugging-port='+debugPort,'--user-data-dir=/tmp/meshdent-chromium-final','about:blank'],{stdio:'ignore'});
 let socket;const report={layout:[],story:[],crm:[],errors:[],missing:[],screenshots:[]};
 try{
  let tabs;
@@ -98,6 +98,16 @@ try{
  assert.equal(await evaluate('window.dataLayer.filter(x=>x[0]==="event"&&x[1]==="generate_lead").length'),0,'no analytics without consent');report.crm.push('general success and duplicate click');
  await evaluate('document.querySelector("[data-cookie-open]").click();document.querySelector("[name=analytics]").checked=true;document.querySelector("[data-consent=selected]").click()');
  await until('Boolean(document.querySelector("script[src*=googletagmanager]"))');assert(googleRequests>0);
+ // GA4 receives the campaign markers and the referring site's origin, nothing else from the URL.
+ await send('Page.navigate',{url:base+'/?fbclid=mock-fb&utm_source=google&utm_medium=cpc&utm_campaign=labor&utm_term=browser%40example.test&gclid=browser-gclid&email=browser%40example.test',referrer:'https://www.google.hu/search?q=private',referrerPolicy:'unsafeUrl'});
+ await until('document.readyState === "complete"');await wait(300);
+ const ga4Config=await evaluate('(()=>{const c=window.dataLayer.find(x=>x[0]==="config"&&/^G-/.test(x[1]));return c&&c[2];})()');
+ assert.equal(ga4Config.page_location,base+'/?utm_source=google&utm_medium=cpc&utm_campaign=labor&gclid=browser-gclid');
+ assert.equal(ga4Config.page_referrer,'https://www.google.hu/');
+ assert.equal(await evaluate('/example\\.test|private|fbclid/.test(JSON.stringify(window.dataLayer))'),false);
+ await goto('/kapcsolat');
+ assert.equal(await evaluate('window.dataLayer.find(x=>x[0]==="config"&&/^G-/.test(x[1]))[2].page_location'),base+'/kapcsolat');
+ report.measurement='GA4 keeps campaign markers and referrer origin only';
  mode='validation';await goto('/kapcsolat');await until('Boolean(document.querySelector("[data-contact-form]:not([hidden])"))');
  await evaluate(`(()=>{const f=document.querySelector('[data-contact-form]');for(const [k,v] of Object.entries({last_name:'Böngészős Teszt',email:'browser@example.test',phone:'+36701234567',company:'Validációs teszt üzenet.'}))f.elements[k].value=v;f.elements._consent.checked=true;f.requestSubmit();})()`);
  await until('document.querySelector(".form-output").dataset.error === "true"');assert.equal(await evaluate('window.dataLayer.filter(x=>x[0]==="event"&&x[1]==="generate_lead").length'),0);report.crm.push('validation has no success event');
