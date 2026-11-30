@@ -92,6 +92,25 @@
       for (const domain of domains) document.cookie = `${name}=; Max-Age=0; Path=/; SameSite=Lax${domain ? '; Domain=' + domain : ''}`;
     }
   };
+  // GA4 attributes a visit from the campaign markers and the referring site, so those two stay in the
+  // measured page. Other query values, referrer paths and values that could hold an e-mail address stay out.
+  const campaignKeys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_id', 'utm_term', 'utm_content', 'gclid', 'gbraid', 'wbraid'];
+  const campaignValue = /^[\p{L}\p{N} _.+:|()-]{1,150}$/u;
+  const siteHosts = ['meshdent.hu', 'www.meshdent.hu'];
+  const pageLocation = (() => {
+    const params = new URLSearchParams(location.search), kept = new URLSearchParams();
+    for (const key of campaignKeys) { const value = params.get(key); if (value && campaignValue.test(value)) kept.set(key, value); }
+    const query = kept.toString();
+    return location.origin + location.pathname + (query ? '?' + query : '');
+  })();
+  const pageReferrer = (() => {
+    try {
+      const ref = new URL(document.referrer);
+      if (!/^https?:$/.test(ref.protocol)) return '';
+      const internal = ref.origin === location.origin || siteHosts.includes(ref.hostname) && siteHosts.includes(location.hostname);
+      return internal ? ref.origin + ref.pathname : ref.origin + '/';
+    } catch { return ''; /* Direct visit. */ }
+  })();
   const syncConsent = () => {
     if (analyticsInput) { analyticsInput.checked = consent.analytics; analyticsInput.disabled = !config.ga4Id; }
     if (marketingInput) { marketingInput.checked = consent.marketing; marketingInput.disabled = false; }
@@ -109,13 +128,13 @@
     }
     for (const id of ids) {
       if (configured.has(id)) continue;
-      tag('config', id, { send_page_view: false, page_location: location.origin + location.pathname, page_referrer: '', allow_google_signals: false, allow_ad_personalization_signals: false });
-      if (id === config.ga4Id) tag('event', 'page_view', { send_to: id, page_location: location.origin + location.pathname, page_referrer: '', page_title: document.title });
+      tag('config', id, { send_page_view: false, page_location: pageLocation, page_referrer: pageReferrer, allow_google_signals: false, allow_ad_personalization_signals: false });
+      if (id === config.ga4Id) tag('event', 'page_view', { send_to: id, page_location: pageLocation, page_referrer: pageReferrer, page_title: document.title });
       configured.add(id);
     }
   };
   const track = (name, extra = {}) => {
-    if (consent.analytics && config.ga4Id) tag('event', name, { send_to: config.ga4Id, page_location: location.origin + location.pathname, page_path: location.pathname, transport_type: 'beacon', ...extra });
+    if (consent.analytics && config.ga4Id) tag('event', name, { send_to: config.ga4Id, page_location: pageLocation, page_path: location.pathname, transport_type: 'beacon', ...extra });
   };
   const saveConsent = choice => {
     const previous = { ...consent };
