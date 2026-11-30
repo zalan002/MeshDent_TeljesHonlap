@@ -2,9 +2,10 @@
 
 Az ügyfél által elfogadott főoldal az „Összekapcsolva” nyitását és a „Folyamat” görgetésre képváltó részét egyesíti. A nyilvános honlap nem tartalmaz koncepcióválasztót vagy OXO-tartalmat.
 
-- Honlap: https://meshdentteljeshonlap.vercel.app/
-- Teljes DOF Freedom Air landing: https://meshdentteljeshonlap.vercel.app/FreedomaAir
-- Kapcsolat: https://meshdentteljeshonlap.vercel.app/kapcsolat
+- Honlap: https://www.meshdent.hu/
+- Teljes DOF Freedom Air landing: https://www.meshdent.hu/FreedomaAir
+- Kapcsolat: https://www.meshdent.hu/kapcsolat
+- Ugyanez a build a Vercel-címen: https://meshdentteljeshonlap.vercel.app/
 
 ## Fejlesztés
 
@@ -28,7 +29,7 @@ npm run build
 npm start
 ```
 
-A Python-generátorhoz Python 3.12 szükséges, külső csomag nem kell. A böngészős ellenőrzőhöz Chromium és Node 24 kell: `node tests/browser-check.mjs`. A teszt minden külső hálózati hívást elfog; valódi leadet és analitikai eseményt nem küld. A helyi szerver a `127.0.0.1:8766` címen indul.
+A Python-generátorhoz Python 3.12 szükséges, külső csomag nem kell. Az `npm test` és a böngészős ellenőrző Node 24-et igényel; Node 22 nem ismeri a `--test-isolation` kapcsolót. A böngészős ellenőrző Chromiumot is kér: `node tests/browser-check.mjs`. Ha a Chromium nem a `/usr/bin/chromium` útvonalon van, a `CHROMIUM_PATH` környezeti változóval adható meg. A teszt minden külső hálózati hívást elfog; valódi leadet és analitikai eseményt nem küld. A helyi szerver a `127.0.0.1:8766` címen indul.
 
 A Vercel `main` ágból, `npm run build` paranccsal épít; a publikált könyvtár `dist`. A telepítési kulcsok és környezeti titkok nincsenek a repóban.
 
@@ -54,16 +55,18 @@ A Google Ads a `PUBLIC_ADS_ID` (`AW-…`) és a `PUBLIC_ADS_LABEL` környezeti v
 
 ## Keresőoptimalizálás és saját domain
 
-Egyedi cím/leírás/canonical/OG, szerverről olvasható HTML, Organization/WebSite/Service/BreadcrumbList/FAQ strukturált adatok, `sitemap.xml`, `robots.txt` és `llms.txt` készül. A Vercel előnézeti címe nem indexelhető. Az `llms.txt` tájékoztató, nem garantál kereső- vagy AI-megjelenést.
+Egyedi cím/leírás/canonical/OG, szerverről olvasható HTML, Organization/WebSite/Service/BreadcrumbList/FAQ strukturált adatok, `sitemap.xml`, `robots.txt` és `llms.txt` készül. Az `llms.txt` tájékoztató, nem garantál kereső- vagy AI-megjelenést.
 
-A saját domain átállításakor `SITE_URL=https://meshdent.hu` és `SITE_INDEXABLE=true` szükséges új builddel. A régi élő domaint ez a fejlesztés nem módosította. A koncepció-URL-ek az új főoldalra, a megszűnt OXO-URL a DOF-oldalra irányítanak.
+Az éles build a www.meshdent.hu címre készül, indexelhetően: a canonical, a sitemap és a strukturált adatok erre a címre mutatnak, a `meshdent.hu` pedig 308-as átirányítással ide visz. Ezt a `SITE_URL` és a `SITE_INDEXABLE=true` környezeti változó adja. `*.vercel.app` `SITE_URL` vagy hiányzó `SITE_INDEXABLE` esetén a build noindex. A meshdentteljeshonlap.vercel.app cím ugyanazt az éles buildet szolgálja ki, ezért a canonical ott is a www.meshdent.hu címre mutat. A koncepció-URL-ek az új főoldalra, a megszűnt OXO-URL a DOF-oldalra irányítanak.
 
 ## Ellenőrzés és még szükséges üzleti adatok
 
 A 2026-10-24-i ellenőrzés: TypeScript és production build; CRM-protokoll tesztelt sikerrel, 422/403/5xx hibákkal, hiányzó bizonylattal, hálózati bizonytalansággal és kettős beküldéssel; asztali/mobil Chromium-ellenőrzés; képszakaszok, menü, galéria, hozzájárulás, mérés és mindkét űrlap útvonala.
 
-A 2026-10-25-i éles kapcsolati ellenőrzéskor mindkét CRM-form GET kérése HTTP 200 választ és érvényes render-tokent adott; az új Vercel-origin engedélyezett. Személyes adatok nélküli, hozzájárulást nem tartalmazó POST-tal a szerveroldali elutasítást is ellenőriztük: mindkét form HTTP 422 választ adott. Érvényes leadet ez az ellenőrzés nem hozott létre; a sikeres rögzítés böngészős tesztje továbbra is ellenőrzött CRM-válasszal igazolt. A GA4 DebugView és Google Ads fiókon belüli konverziódiagnosztika nincs igazolva.
+A 2026-10-25-i éles kapcsolati ellenőrzéskor mindkét CRM-form GET kérése HTTP 200 választ és érvényes render-tokent adott; az új Vercel-origin engedélyezett. Személyes adatok nélküli, hozzájárulást nem tartalmazó POST-tal a szerveroldali elutasítást is ellenőriztük: mindkét form HTTP 422 választ adott. Érvényes leadet ez az ellenőrzés nem hozott létre; a sikeres rögzítés böngészős tesztje továbbra is ellenőrzött CRM-válasszal igazolt.
 
-A Vercel-címen a production telepítés fut, a `contactEnabled` beállítás igaz, a fő honlap a felhasználó által megadott éles CRM-formot használja. Külön próba/éles CRM-kapcsoló nincs. A `meshdent.hu` saját domain DNS-ét külső szolgáltató kezeli, és az ellenőrzéskor még a régi tárhelyre mutatott; ezt az ellenőrzés nem módosította.
+A 2026-11-29-i és 11-30-i éles ellenőrzés a www.meshdent.hu címen, teszt-gclid-del, a Google- és Meta-mérőhívások blokkolásával történt, így adat nem került a statisztikákba. A Google Ads címke (`AW-18581416666`) a főoldalon, a `/kapcsolat` és a `/FreedomaAir` oldalon is csak marketing-hozzájárulás után töltődik be, és megkapja a gclid-et. A konverzió a kód szerint csak sikeres CRM-válasz után, a CRM-azonosítóval duplikációszűrve indul; valódi beküldéssel ezt nem teszteltük. A GA4 2026-11-30 óta csak a kampányjelölőket és a hivatkozó domaint kapja meg (PR #3), és ezt élesben is ellenőriztük. A GA4 DebugView és a Google Ads fiókon belüli konverziódiagnosztika nincs igazolva.
 
-A saját domain élesítése előtt még szükséges: hivatalos cégjegyzékszám/adószám, az adatmegőrzés és a CRM-adatfeldolgozó teljes adatainak véglegesítése, valamint az Ads konverzióazonosító. Ezeket nem pótoltuk feltételezéssel. Az átemelt DOF-oldal műszaki állításai az eredeti forrás szerinti tartalmak; az ismert szakmai adateltérések a kutatási jegyzékben szerepelnek.
+A production telepítés a www.meshdent.hu címen fut, a `contactEnabled` beállítás igaz, a fő honlap a felhasználó által megadott éles CRM-formot használja. Külön próba/éles CRM-kapcsoló nincs. A `freedomair.meshdent.hu` aldomaint továbbra is az eredeti, külön Vercel-projekt szolgálja ki. Ott nincs Google-címke, a Meta-pixel pedig hozzájárulás nélkül betöltődik, ezért Google Ads céloldalnak a www.meshdent.hu/FreedomaAir oldal való.
+
+Még hiányzik: a hivatalos cégjegyzékszám és adószám az impresszumban, valamint az adatmegőrzés és a CRM-adatfeldolgozó teljes adatainak véglegesítése. Ezeket nem pótoltuk feltételezéssel. Az átemelt DOF-oldal műszaki állításai az eredeti forrás szerinti tartalmak; az ismert szakmai adateltérések a kutatási jegyzékben szerepelnek.
