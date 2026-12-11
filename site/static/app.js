@@ -79,8 +79,12 @@
   const crmAttribution = import('/crm-attribution.mjs');
   window.dataLayer = window.dataLayer || [];
   function tag() { window.dataLayer.push(arguments); }
+  // Consent Mode v2, advanced: the Google tags always load, but until the visitor agrees they set no
+  // cookies and send only cookieless pings, with ad click identifiers redacted. The choice in the
+  // cookie dialog switches the storage categories, not the tags themselves.
   tag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
-  const configured = new Set();
+  tag('set', 'ads_data_redaction', true);
+  const tagIds = [config.ga4Id, config.adsId].filter(Boolean);
   let loaded = false;
   const deleteCookies = category => {
     const names = document.cookie.split(';').map(x => x.trim().split('=')[0]);
@@ -117,24 +121,21 @@
     const analytics = consent.analytics && Boolean(config.ga4Id);
     void crmAttribution.then(module => module.buildAttributionPayload()).catch(() => {});
     const marketing = consent.marketing && Boolean(config.adsId);
-    if (config.ga4Id) window['ga-disable-' + config.ga4Id] = !analytics;
+    // The update comes before the first config, so a remembered choice applies to the first page view.
     tag('consent', 'update', { analytics_storage: analytics ? 'granted' : 'denied', ad_storage: marketing ? 'granted' : 'denied', ad_user_data: marketing ? 'granted' : 'denied', ad_personalization: 'denied' });
-    const ids = [analytics && config.ga4Id, marketing && config.adsId].filter(Boolean);
-    if (ids.length && !loaded) {
-      loaded = true; tag('js', new Date());
-      const script = document.createElement('script'); script.async = true;
-      script.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(ids[0]);
-      document.head.append(script);
-    }
-    for (const id of ids) {
-      if (configured.has(id)) continue;
+    if (!tagIds.length || loaded) return;
+    loaded = true; tag('js', new Date());
+    const script = document.createElement('script'); script.async = true;
+    script.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(tagIds[0]);
+    document.head.append(script);
+    for (const id of tagIds) {
       tag('config', id, { send_page_view: false, page_location: pageLocation, page_referrer: pageReferrer, allow_google_signals: false, allow_ad_personalization_signals: false });
       if (id === config.ga4Id) tag('event', 'page_view', { send_to: id, page_location: pageLocation, page_referrer: pageReferrer, page_title: document.title });
-      configured.add(id);
     }
   };
+  // Events go out with or without consent; without it Consent Mode keeps them cookieless.
   const track = (name, extra = {}) => {
-    if (consent.analytics && config.ga4Id) tag('event', name, { send_to: config.ga4Id, page_location: pageLocation, page_path: location.pathname, transport_type: 'beacon', ...extra });
+    if (config.ga4Id) tag('event', name, { send_to: config.ga4Id, page_location: pageLocation, page_path: location.pathname, transport_type: 'beacon', ...extra });
   };
   const saveConsent = choice => {
     const previous = { ...consent };
@@ -148,7 +149,7 @@
   };
   document.querySelectorAll('[data-consent]').forEach(button => button.addEventListener('click', () => saveConsent(button.dataset.consent)));
   document.querySelectorAll('[data-cookie-open]').forEach(button => button.addEventListener('click', () => { syncConsent(); dialog?.showModal(); }));
-  const status = 'Marketinghozzájárulással a látogatás idejére megőrizzük az érkezés forrását és a kampányjelölést, és az űrlap beküldésekor átadjuk a Training Hungary CRM-nek. A hozzájárulás bármikor visszavonható.';
+  const status = 'Analitikai és hirdetési sütiket csak az Ön engedélyével használunk; enélkül a Google-mérés sütik és azonosítók nélkül, összesítve működik. Marketinghozzájárulással a látogatás idejére megőrizzük az érkezés forrását és a kampányjelölést, és az űrlap beküldésekor átadjuk a Training Hungary CRM-nek. A hozzájárulás bármikor visszavonható.';
   document.querySelectorAll('[data-measurement-status], [data-consent-description]').forEach(el => { el.textContent = status; });
   syncConsent();
   if (!remembered) dialog?.showModal();
@@ -161,7 +162,7 @@
     if (!submission || measured.has(key)) return;
     measured.add(key);
     track('generate_lead', { form_id: formId });
-    if (consent.marketing && config.adsId && config.adsLabel) tag('event', 'conversion', { send_to: config.adsId + '/' + config.adsLabel, transaction_id: submission, transport_type: 'beacon' });
+    if (config.adsId && config.adsLabel) tag('event', 'conversion', { send_to: config.adsId + '/' + config.adsLabel, transaction_id: submission, transport_type: 'beacon' });
   };
   window.addEventListener('meshdent-lead', event => recordLead(event.detail));
   document.querySelectorAll('[data-contact-form]').forEach(async form => {

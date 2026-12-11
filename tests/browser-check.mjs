@@ -44,8 +44,16 @@ try{
  const size=async width=>{await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});await wait(120);};
  const goto=async route=>{await send('Page.navigate',{url:base+route});await until('document.readyState === "complete"');await wait(500);};
  const shot=async(name)=>{const r=await send('Page.captureScreenshot',{format:'png'});const file='/tmp/meshdent-'+name+'.png';fs.writeFileSync(file,Buffer.from(r.data,'base64'));report.screenshots.push(file);};
+ const lastConsent='[...window.dataLayer].reverse().find(x=>x[0]==="consent")[2]';
+ const googleCookie='/(?:^|; )(?:_ga|_gcl_)/.test(document.cookie)';
  await size(1440);await goto('/');
- assert.equal(googleRequests,0,'no Google request before consent');
+ // Consent Mode advanced: the tag loads before any choice, but every storage category is denied first.
+ await until('Boolean(document.querySelector("script[src*=googletagmanager]"))');assert(googleRequests>0,'Google tag loads before consent');
+ const firstConsent=await evaluate('(()=>{const l=window.dataLayer,i=l.findIndex(x=>x[0]==="consent"),c=l.findIndex(x=>x[0]==="config");return {i,c,state:l[i][1],value:l[i][2]};})()');
+ assert.equal(firstConsent.state,'default');assert(firstConsent.c===-1||firstConsent.i<firstConsent.c,'consent default before config');
+ assert.deepEqual(firstConsent.value,{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+ assert.equal(await evaluate('window.dataLayer.some(x=>x[0]==="set"&&x[1]==="ads_data_redaction"&&x[2]===true)'),true,'ad click identifiers redacted without consent');
+ assert.equal(await evaluate(googleCookie),false,'no Google cookie before consent');
  await evaluate('document.querySelector("[data-consent=necessary]").click()');
  await shot('final-desktop');
  assert.equal(await evaluate('document.querySelectorAll(".p-story-grid").length'),1);
@@ -95,9 +103,11 @@ try{
  await evaluate(`(()=>{const f=document.querySelector('[data-contact-form]');for(const [k,v] of Object.entries({last_name:'Böngészős Teszt',email:'browser@example.test',phone:'+36701234567',company:'A teszt kérdés, nem valódi megkeresés.'}))f.elements[k].value=v;f.elements._consent.checked=true;f.requestSubmit();f.requestSubmit();})()`);
  await until('document.querySelector(".form-output").textContent.includes("Üzenetét rögzítettük")');
  assert.equal(crmPosts.length,2);assert.equal(crmPosts[1]._submission,'browser-submission');assert.equal(crmPosts[1].company.includes('A teszt kérdés'),true);
- assert.equal(await evaluate('window.dataLayer.filter(x=>x[0]==="event"&&x[1]==="generate_lead").length'),0,'no analytics without consent');report.crm.push('general success and duplicate click');
+ assert.equal(await evaluate('window.dataLayer.filter(x=>x[0]==="event"&&x[1]==="generate_lead").length'),1,'one cookieless lead event without consent');
+ assert.equal(await evaluate(lastConsent+'.analytics_storage'),'denied');assert.equal(await evaluate(googleCookie),false);report.crm.push('general success and duplicate click');
+ if(await evaluate('Boolean(window.MeshDentConfig.adsId)')){assert.equal(await evaluate('window.dataLayer.filter(x=>x[0]==="event"&&x[1]==="conversion").length'),1,'one cookieless Ads conversion without consent');report.measurementAds='cookieless Ads conversion without consent';}
  await evaluate('document.querySelector("[data-cookie-open]").click();document.querySelector("[name=analytics]").checked=true;document.querySelector("[data-consent=selected]").click()');
- await until('Boolean(document.querySelector("script[src*=googletagmanager]"))');assert(googleRequests>0);
+ await until(lastConsent+'.analytics_storage==="granted"');assert.equal(await evaluate(lastConsent+'.ad_storage'),'denied');
  // GA4 receives the campaign markers and the referring site's origin, nothing else from the URL.
  await send('Page.navigate',{url:base+'/?fbclid=mock-fb&utm_source=google&utm_medium=cpc&utm_campaign=labor&utm_term=browser%40example.test&gclid=browser-gclid&email=browser%40example.test',referrer:'https://www.google.hu/search?q=private',referrerPolicy:'unsafeUrl'});
  await until('document.readyState === "complete"');await wait(300);
@@ -144,7 +154,8 @@ try{
  await evaluate('document.querySelector("[data-cookie-open]").click();document.querySelector("[data-consent=necessary]").click()');
  await wait(800);await until('document.readyState === "complete"');
  assert.equal(await evaluate('JSON.parse(localStorage.getItem("meshdent-consent-v1")).analytics'),false);
- assert.equal(await evaluate('document.querySelectorAll("script[src*=googletagmanager]").length'),0);
+ assert.equal(await evaluate(lastConsent+'.analytics_storage'),'denied','withdrawn consent is denied again after reload');
+ assert.equal(await evaluate(googleCookie),false);
  report.consentWithdrawal=true;
  await goto('/');await send('Emulation.setScriptExecutionDisabled',{value:true});await goto('/');
  assert.equal(await evaluate('[...document.querySelectorAll(".p-mobile-image")].every(x=>getComputedStyle(x).display!=="none")'),true);
